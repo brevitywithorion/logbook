@@ -95,7 +95,7 @@ logbook import jsonl memories.jsonl --dry-run
 logbook import jsonl memories.jsonl
 ```
 
-`--dry-run` reads the whole file and prints how many records would be imported and which lines would be skipped, with each line's error. It writes nothing. `--server` is accepted and is not called, so the preview works while the server is down.
+`--dry-run` reads the whole file and prints how many records would be imported and which lines would be skipped, with each line's error. It writes no memories. It checks duplicates against the local database, which is created if it does not exist yet, so `--server` is refused with it.
 
 ## Run it as a server
 

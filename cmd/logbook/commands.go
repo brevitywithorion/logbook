@@ -232,14 +232,14 @@ func (a *app) importCmd(args []string) error {
 	fs, c := a.flags("import")
 	rf := a.addRemoteFlags(fs)
 	scope := fs.String("scope", "", "scope for records that have none")
-	dryRun := fs.Bool("dry-run", false, "report what would be imported and write nothing")
+	dryRun := fs.Bool("dry-run", false, "report what would be imported and write no memories")
 	pos, err := parse(fs, args, 2, "import <format> <path> [--scope scope] [--dry-run]")
 	if err != nil {
 		return err
 	}
-	// A real import has no server API. Dry-run accepts --server so a preview of
-	// a file meant for one does not need the server to be up, and never calls it.
-	if rf.server != "" && !*dryRun {
+	// Import has no server API, and a preview checks the local database, so neither
+	// takes --server: a server's memories would not be seen, and the count would be wrong.
+	if rf.server != "" {
 		return fmt.Errorf("import does not support --server")
 	}
 	imp, err := importer.Get(pos[0])
