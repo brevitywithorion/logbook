@@ -73,7 +73,13 @@ Every change comes with tests. A pull request without them is only merged when t
 - a review approval from a code owner, given after the last push
 - every review thread resolved
 - the branch up to date with `main`
-- these checks green: `test` on Linux, macOS and Windows, `coverage`, `lint`, `analyze` (CodeQL), `dependency review` and `pr title`
+- these checks green: `test` on Linux, macOS and Windows, `lint`, `analyze` (CodeQL), `dependency review` and `pr title`. The Linux `test` job also runs the coverage check.
+
+A pull request runs only what its files need, and every required check still reports:
+
+- A pull request that changes only Markdown, `docs/`, `LICENSE` or the issue templates skips the Go jobs, and they report green within a minute.
+- `test (macos-latest)` and `test (windows-latest)` run when a pull request touches a file whose behavior can differ by OS: a `_windows.go` or `_unix.go` file, `cmd/`, `internal/config`, the SQLite store and its migrations, `e2e/`, `go.mod`, `go.sum` or a workflow. Otherwise they pass without running. Push to main and the nightly run always test on all three.
+- `release dry run` builds only the linux/amd64 binary and image on a pull request. Push to main and the nightly run build every target and archive, and run the linux/arm64 image under QEMU.
 
 Workflows from a fork wait for a maintainer to approve them before they run. Dependabot opens weekly pull requests for Go modules and GitHub Actions, and they go through the same checks.
 

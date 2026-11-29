@@ -3,16 +3,19 @@ name: release
 on:
   release:
     types: [published]
+  # A manual run on any branch builds the image for both platforms and pushes nothing.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event.release.tag_name }}
+  group: release-${{ github.event.release.tag_name || github.ref }}
 
 jobs:
   binaries:
     name: binaries and notes
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -49,7 +52,7 @@ jobs:
     # One image job at a time across releases, so the latest check and the push of :latest
     # can't interleave with another release. queue: max keeps every waiting run.
     concurrency:
-      group: release-image
+      group: release-image-${{ github.event_name }}
       cancel-in-progress: false
       queue: max
     permissions:
@@ -57,29 +60,32 @@ jobs:
       packages: write
     env:
       TAG: ${{ github.event.release.tag_name }}
+      PUSH: ${{ github.event_name == 'release' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || github.ref }}
           persist-credentials: false
       # /releases/latest is 404 while only prereleases exist.
       - name: is this the latest release
         id: latest
+        if: env.PUSH == 'true'
         run: |
           if ! latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2> "$RUNNER_TEMP/latest.err"); then
             grep -q "HTTP 404" "$RUNNER_TEMP/latest.err" || { cat "$RUNNER_TEMP/latest.err"; exit 1; }
             latest=""
           fi
           if [ "$latest" = "$TAG" ]; then echo "latest=true" >> "$GITHUB_OUTPUT"; else echo "latest=false" >> "$GITHUB_OUTPUT"; fi
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      - if: env.PUSH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
+        if: env.PUSH == 'true'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository }}
@@ -88,11 +94,25 @@ jobs:
           tags: |
             type=semver,pattern=v{{version}},value=${{ github.event.release.tag_name }}
             type=semver,pattern=v{{major}}.{{minor}},value=${{ github.event.release.tag_name }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # The cache comes from ci's runs on main. A tag's own cache could only serve a rerun of the
+      # same release, so this job writes none.
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
-          build-args: VERSION=${{ github.event.release.tag_name }}
+          push: ${{ env.PUSH == 'true' }}
+          build-args: VERSION=${{ env.TAG || 'dev' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: |
+            type=gha,scope=${{ github.event.repository.name }}-amd64
+            type=gha,scope=${{ github.event.repository.name }}-arm64
+      - name: the pushed image has both platforms
+        if: env.PUSH == 'true'
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}@${{ steps.build.outputs.digest }}
+        run: |
+          docker buildx imagetools inspect "$IMAGE"
+          docker buildx imagetools inspect "$IMAGE" --format '{{json .Manifest}}' \
+            | jq -e '[.manifests[].platform | "\(.os)/\(.architecture)"] | index("linux/amd64") and index("linux/arm64")'

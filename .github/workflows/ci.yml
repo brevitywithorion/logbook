@@ -4,21 +4,87 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # A pull request runs what its files need. Push to main, the nightly run and a manual run get
+  # everything. If this job fails, the jobs after it run in full rather than skip.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ github.event_name != 'pull_request' || steps.filter.outputs.code == 'true' }}
+      os: ${{ github.event_name != 'pull_request' || steps.filter.outputs.os == 'true' }}
+    steps:
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            code:
+              - "**"
+              - "!**/*.md"
+              - "!docs/**"
+              - "!LICENSE"
+              - "!.github/ISSUE_TEMPLATE/**"
+              - "!.github/CODEOWNERS"
+            # Files whose behavior can differ on macOS or Windows: paths, the SQLite file,
+            # signals and the tests that run the built binary.
+            os:
+              - "**/*_windows.go"
+              - "**/*_darwin.go"
+              - "**/*_unix.go"
+              - "**/*_linux.go"
+              - "**/*_other.go"
+              - "cmd/**"
+              - "internal/config/**"
+              - "store/sqlite/**"
+              - "store/migrate/**"
+              - "e2e/**"
+              - "go.mod"
+              - "go.sum"
+              - ".github/workflows/**"
+
   test:
+    name: test (ubuntu-latest)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go build ./...
+      # One run of the suite gives both the race check and the coverage report.
+      - run: go test -race -coverprofile=cover.out -covermode=atomic ./...
+      - uses: vladopajic/go-test-coverage@6890500b00a7e5862e54662c04ea9fa7c799ce1e # v2.23.0
+        with:
+          config: ./.testcoverage.yml
+
+  test-os:
     name: test (${{ matrix.os }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.os != 'false' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.os == 'macos-latest' && 30 || 15 }}
     steps:
@@ -29,22 +95,24 @@ jobs:
       - run: go build ./...
       - run: go test ${{ matrix.os != 'windows-latest' && '-race' || '' }} ./...
 
-  coverage:
-    name: coverage
+  # The ruleset requires test (macos-latest) and test (windows-latest). A skipped matrix job
+  # reports one check under its unexpanded name, so this job reports the two names instead.
+  test-os-skipped:
+    name: test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.os == 'false'
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - run: go test -race -coverprofile=cover.out -covermode=atomic ./...
-      - uses: vladopajic/go-test-coverage@6890500b00a7e5862e54662c04ea9fa7c799ce1e # v2.23.0
-        with:
-          config: ./.testcoverage.yml
+      - run: echo "No OS-sensitive file changed. Push to main and the nightly run test on ${{ matrix.os }}."
 
   lint:
     name: lint
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -58,6 +126,8 @@ jobs:
 
   vulncheck:
     name: vulncheck
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -69,8 +139,14 @@ jobs:
 
   release-check:
     name: release dry run
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      FULL: ${{ github.event_name != 'pull_request' }}
+      # Pull requests read the image cache that main writes, so they don't fill the cache quota.
+      CACHE: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,19 +155,39 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      # A pull request builds the linux/amd64 binary. The other runs build every target and archive.
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: "~> v2"
-          args: release --snapshot --clean
+          args: ${{ env.FULL == 'true' && 'release --snapshot --clean' || 'build --snapshot --clean --single-target' }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          platforms: linux/amd64
           push: false
           load: true
           tags: logbook:ci
+          cache-from: type=gha,scope=${{ github.event.repository.name }}-amd64
+          cache-to: ${{ env.CACHE && format('{0},scope={1}-amd64', env.CACHE, github.event.repository.name) || '' }}
       - name: the image prints its version and serves /healthz
         run: |
           docker run --rm logbook:ci version
           docker run --detach --name logbook -p 8420:8420 logbook:ci
           curl -fsS --retry 30 --retry-all-errors --retry-delay 1 http://localhost:8420/healthz || { docker logs logbook; exit 1; }
+      # The release also pushes linux/arm64. The Dockerfile cross-compiles, so QEMU only runs the result.
+      - if: env.FULL == 'true'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - if: env.FULL == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/arm64
+          push: false
+          load: true
+          tags: logbook:ci-arm64
+          cache-from: type=gha,scope=${{ github.event.repository.name }}-arm64
+          cache-to: ${{ format('{0},scope={1}-arm64', env.CACHE, github.event.repository.name) }}
+      - name: the arm64 image prints its version
+        if: env.FULL == 'true'
+        run: docker run --rm --platform linux/arm64 logbook:ci-arm64 version
