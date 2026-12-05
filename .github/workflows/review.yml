@@ -1,0 +1,15 @@
+name: review
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  review:
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    uses: raven-clown/mothership/.github/workflows/review.yml@main
