@@ -13,3 +13,6 @@ jobs:
       pull-requests: write
       id-token: write
     uses: raven-clown/mothership/.github/workflows/review.yml@main
+    with:
+      # Run before "@claude fix" or "@claude resolve" pushes; a failure stops the push.
+      test-command: go build -o /dev/null ./... && make test
