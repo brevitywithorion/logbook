@@ -44,7 +44,7 @@ func TestReviewDue(t *testing.T) {
 
 func TestDefault(t *testing.T) {
 	rules := staleness.Default()
-	if len(rules) != 1 || rules[0].Name() != "review_due" {
+	if len(rules) != 2 || rules[0].Name() != "review_due" || rules[1].Name() != "expiry" {
 		t.Fatalf("Default() = %v", rules)
 	}
 }
