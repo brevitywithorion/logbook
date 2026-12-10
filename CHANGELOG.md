@@ -7,6 +7,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Added
 
 - `logbook import --dry-run` reads a file and prints how many records would be imported and which lines would be skipped. It writes no memories, and it checks duplicates against the local database, so it does not take `--server`.
+- `logbook mcp` with no `--project` and no `default_project` setting uses the name of the git repository it was started in, or the folder name outside one, so memories land in that project. A folder name that is not a valid project id leaves the project unset, as before.
 
 ## [0.2.0] - 2026-11-21
 

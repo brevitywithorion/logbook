@@ -123,6 +123,8 @@ Point an MCP client at it:
 
 `X-Project` sets the current project, so memories land in `project:mothership` unless the agent asks for another scope. A gateway such as airlock can set it per caller.
 
+Over stdio, `logbook mcp` takes the project from `--project`, then the `default_project` setting, then the name of the git repository it was started in (or the folder name outside a repository).
+
 The command line talks to a server too:
 
 ```shell

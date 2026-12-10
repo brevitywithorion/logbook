@@ -247,14 +247,16 @@ func TestRunVersionAndMigrate(t *testing.T) {
 	}
 }
 
-func TestRunMCP(t *testing.T) {
-	c := newCLI(t)
+// mcpRemember starts logbook mcp with args, remembers content over stdio and
+// returns the tool result.
+func mcpRemember(t *testing.T, c *cli, args []string, content string) string {
+	t.Helper()
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	var errOut bytes.Buffer
 	done := make(chan int, 1)
 	go func() {
-		done <- run(context.Background(), []string{"mcp", "--project", "demo"}, inR, outW, &errOut, c.env)
+		done <- run(context.Background(), append([]string{"mcp"}, args...), inR, outW, &errOut, c.env)
 		_ = outW.Close()
 	}()
 
@@ -279,12 +281,10 @@ func TestRunMCP(t *testing.T) {
 		t.Fatalf("initialize response = %v", r)
 	}
 	send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
-	send(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"remember","arguments":{"content":"stdio works"}}}`)
-	r := read()
-	body, _ := json.Marshal(r["result"])
-	if !strings.Contains(string(body), "project:demo") {
-		t.Fatalf("remember over stdio = %s", body)
-	}
+	call, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+		"params": map[string]any{"name": "remember", "arguments": map[string]any{"content": content}}})
+	send(string(call))
+	body, _ := json.Marshal(read()["result"])
 	_ = inW.Close()
 
 	select {
@@ -295,8 +295,57 @@ func TestRunMCP(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("mcp did not exit after stdin closed")
 	}
+	return string(body)
+}
+
+func TestRunMCP(t *testing.T) {
+	c := newCLI(t)
+	if body := mcpRemember(t, c, []string{"--project", "demo"}, "stdio works"); !strings.Contains(body, "project:demo") {
+		t.Fatalf("remember over stdio = %s", body)
+	}
 	if out := c.ok("list", "--project", "demo", "--json"); !strings.Contains(out, `"client": "test"`) {
 		t.Fatalf("the MCP client name was not recorded: %s", out)
+	}
+}
+
+func TestRunMCPDefaultProject(t *testing.T) {
+	root := t.TempDir()
+	repo := filepath.Join(root, "mothership")
+	sub := filepath.Join(repo, "cmd", "tool")
+	plain := filepath.Join(root, "Not A Project")
+	for _, d := range []string{filepath.Join(repo, ".git"), sub, plain} {
+		if err := os.MkdirAll(d, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tests := []struct {
+		name    string
+		dir     string
+		args    []string
+		env     string
+		want    string
+		notWant string
+	}{
+		{name: "inside a repository", dir: sub, want: "project:mothership"},
+		{name: "flag wins", dir: sub, args: []string{"--project", "demo"}, want: "project:demo"},
+		{name: "setting wins", dir: sub, env: "LOGBOOK_DEFAULT_PROJECT=platform", want: "project:platform"},
+		{name: "folder name that is not a project id", dir: plain, notWant: "project:"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newCLI(t)
+			if tt.env != "" {
+				c.env = append(c.env, tt.env)
+			}
+			t.Chdir(tt.dir)
+			body := mcpRemember(t, c, tt.args, "default project "+tt.name)
+			if tt.want != "" && !strings.Contains(body, tt.want) {
+				t.Fatalf("remember = %s, want %s", body, tt.want)
+			}
+			if tt.notWant != "" && strings.Contains(body, tt.notWant) {
+				t.Fatalf("remember = %s, want no %s", body, tt.notWant)
+			}
+		})
 	}
 }
 

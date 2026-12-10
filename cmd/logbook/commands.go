@@ -13,6 +13,7 @@ import (
 	"github.com/raven-clown/logbook"
 	"github.com/raven-clown/logbook/importer"
 	"github.com/raven-clown/logbook/internal/mcpserver"
+	"github.com/raven-clown/logbook/internal/project"
 	"github.com/raven-clown/logbook/internal/wire"
 	"github.com/raven-clown/logbook/memory"
 )
@@ -27,6 +28,9 @@ func (a *app) mcp(args []string) error {
 		return err
 	}
 	defer func() { _ = s.store.Close() }()
+	if s.project == "" {
+		s.project = repoProject()
+	}
 	ctx, stop := signal.NotifyContext(a.ctx, os.Interrupt)
 	defer stop()
 	wctx, stopWorkers := context.WithCancel(ctx)
@@ -40,6 +44,21 @@ func (a *app) mcp(args []string) error {
 	stdio := server.NewStdioServer(srv)
 	stdio.SetErrorLogger(log.New(a.stderr, "", 0))
 	return stdio.Listen(ctx, a.stdin, a.stdout)
+}
+
+// repoProject names the project after the repository logbook mcp was started
+// in, since editors start it there. A folder name that is not a valid project
+// id leaves the project unset.
+func repoProject() string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	name := project.DefaultProject(dir)
+	if _, err := memory.ParseScope("project:" + name); err != nil {
+		return ""
+	}
+	return name
 }
 
 func (a *app) remember(args []string) error {
