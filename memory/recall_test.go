@@ -126,6 +126,23 @@ func TestRecallStale(t *testing.T) {
 	}
 }
 
+func TestRecallExpired(t *testing.T) {
+	f := newFixture(t)
+	m := f.remember(t, alice, memory.RememberRequest{Content: "the deploy freeze is on", Kind: memory.KindFact, ValidUntil: day0.Add(time.Hour)})
+	got := f.recall(t, alice, memory.RecallRequest{Query: "deploy freeze"})
+	if len(got) != 1 || got[0].ID != m.ID || got[0].Stale {
+		t.Fatalf("before valid_until: %+v", got)
+	}
+	f.advance(2 * time.Hour)
+	got = f.recall(t, alice, memory.RecallRequest{Query: "deploy freeze"})
+	if len(got) != 1 || !got[0].Stale || got[0].StaleReason != "expired" {
+		t.Fatalf("after valid_until: %+v", got)
+	}
+	if got = f.recall(t, alice, memory.RecallRequest{Query: "deploy freeze", ExcludeStale: true}); len(got) != 0 {
+		t.Fatalf("exclude stale = %v", resultIDs(got))
+	}
+}
+
 func TestRecallScopes(t *testing.T) {
 	f := newFixture(t)
 	sales := memory.Principal{OrgID: memory.DefaultOrg, Subject: "sam", Teams: []string{"sales"}, Channel: memory.ChannelMCP}
