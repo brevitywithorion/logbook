@@ -10,7 +10,7 @@ import (
 
 // Default returns the rules logbook runs when none are configured.
 func Default() []memory.Rule {
-	return []memory.Rule{ReviewDue()}
+	return []memory.Rule{ReviewDue(), Expiry()}
 }
 
 // ReviewDue marks a memory stale once its review date has come.
