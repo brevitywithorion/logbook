@@ -97,6 +97,14 @@ logbook import jsonl memories.jsonl
 
 `--dry-run` reads the whole file and prints how many records would be imported and which lines would be skipped, with each line's error. It writes no memories. It checks duplicates against the local database, which is created if it does not exist yet, so `--server` is refused with it.
 
+`logbook export` writes the memories you can read as JSONL, the format `import jsonl` reads. For a file people can read, such as a snapshot to commit next to the code, use Markdown:
+
+```shell
+logbook export --format markdown > memories.md
+```
+
+It has a section per scope, a heading per `subject` (memories without one under Other) and a list item per memory with its kind, trust state and id. Forgotten and superseded memories are left out unless you add `--all`.
+
 ## Run it as a server
 
 `logbook serve` answers MCP over Streamable HTTP at `/mcp` and the same operations over REST under `/v1/`, on port 8420 by default. Every call needs `Authorization: Bearer <token>`: a logbook API key or an OIDC token from your identity provider.

@@ -26,7 +26,7 @@ commands:
   verify <id> confirm|dispute      confirm or dispute a memory
   forget <id>                      hide a memory, --purge to erase it
   import <format> <path>           import memories (formats: jsonl), --dry-run to preview
-  export                           write every memory you can read as JSONL
+  export                           write every memory you can read as JSONL, or --format markdown
   key create|list|delete           manage API keys for the server
   binding add|list|delete          grant roles: binding add user:alice member team:platform
   reindex [--all]                  embed memories again after changing the embedding model

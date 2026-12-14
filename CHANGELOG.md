@@ -7,6 +7,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Added
 
 - `logbook import --dry-run` reads a file and prints how many records would be imported and which lines would be skipped. It writes no memories, and it checks duplicates against the local database, so it does not take `--server`.
+- `logbook export --format markdown` writes a readable dump: a section per scope, a heading per `subject` (memories without one under `Other`) and a list item per memory with its kind, trust state and id. Forgotten and superseded memories are left out unless `--all` is set. Content is escaped so it can't break the Markdown, and control characters are escaped as in the other human output. `--format jsonl` stays the default.
 - A memory with `valid_until` shows as stale, with reason `expired`, once that time has passed (the `expiry` staleness rule, on by default). `logbook list --stale` still looks at `review_after` only.
 - `logbook mcp` with no `--project` and no `default_project` setting uses the name of the git repository it was started in, or the folder name outside one, so memories land in that project. A folder name that is not a valid project id leaves the project unset, as before.
 

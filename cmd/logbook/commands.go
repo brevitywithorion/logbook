@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log"
@@ -309,15 +310,27 @@ func (a *app) export(args []string) error {
 	rf := a.addRemoteFlags(fs)
 	var scopes stringList
 	fs.Var(&scopes, "scope", "user, project, team or a full scope, repeatable")
-	if _, err := parse(fs, args, 0, "export [--scope scope]"); err != nil {
+	format := fs.String("format", "jsonl", "jsonl or markdown")
+	all := fs.Bool("all", false, "with --format markdown, include forgotten and superseded memories")
+	if _, err := parse(fs, args, 0, "export [--scope scope] [--format jsonl|markdown] [--all]"); err != nil {
 		return err
+	}
+	if *format != "jsonl" && *format != "markdown" {
+		return usageError{msg: fmt.Sprintf("--format must be jsonl or markdown, not %q", *format)}
 	}
 	b, err := a.backend(c, rf)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = b.close() }()
-	return b.export(a.ctx, scopes, a.stdout)
+	if *format == "jsonl" {
+		return b.export(a.ctx, scopes, a.stdout)
+	}
+	var buf bytes.Buffer
+	if err := b.export(a.ctx, scopes, &buf); err != nil {
+		return err
+	}
+	return writeMarkdown(a.stdout, &buf, *all)
 }
 
 func (a *app) migrate(args []string) error {
