@@ -23,6 +23,11 @@ func (a *app) mcp(args []string) error {
 	if _, err := parse(fs, args, 0, "mcp [--config file] [--project name]"); err != nil {
 		return err
 	}
+	// Editors start logbook mcp in the project, so refs to files there can be
+	// checked against git.
+	if dir, err := os.Getwd(); err == nil {
+		c.repoDir = dir
+	}
 	s, err := a.open(c)
 	if err != nil {
 		return err

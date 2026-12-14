@@ -12,6 +12,7 @@ import (
 
 	"github.com/raven-clown/logbook/internal/config"
 	"github.com/raven-clown/logbook/memory"
+	"github.com/raven-clown/logbook/staleness"
 	"github.com/raven-clown/logbook/store"
 )
 
@@ -84,6 +85,7 @@ type common struct {
 	config  string
 	project string
 	json    bool
+	repoDir string // set by logbook mcp, for the git staleness rule
 }
 
 type stringList []string
@@ -158,6 +160,9 @@ func (a *app) open(c *common) (*session, error) {
 		return nil, err
 	}
 	opts.Now = now
+	if c.repoDir != "" {
+		opts.Rules = append(opts.Rules, staleness.Git(c.repoDir))
+	}
 	svc := memory.NewService(st, opts)
 	return &session{svc: svc, store: st, cfg: cfg, project: project, now: now}, nil
 }
