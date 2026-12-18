@@ -34,6 +34,19 @@ type Config struct {
 	ReviewPeriods ReviewPeriods `yaml:"review_periods"`
 	// ForgetRetention is how long a forgotten memory keeps its content before it is purged.
 	ForgetRetention time.Duration `yaml:"forget_retention"`
+	// Staleness configures optional staleness rules.
+	Staleness Staleness `yaml:"staleness"`
+}
+
+// Staleness configures optional staleness rules.
+type Staleness struct {
+	URL URLStaleness `yaml:"url"`
+}
+
+// URLStaleness configures the url staleness rule.
+type URLStaleness struct {
+	Enabled      bool     `yaml:"enabled"`
+	AllowPrivate []string `yaml:"allow_private"`
 }
 
 // Auth says how callers are identified.
