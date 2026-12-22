@@ -29,7 +29,7 @@ func serviceOptions(cfg config.Config, st memory.Store) (memory.Options, error) 
 	p := cfg.ReviewPeriods
 	t := cfg.Trust
 	o := memory.Options{
-		Rules: staleness.Default(),
+		Rules: stalenessRules(cfg.Staleness),
 		ReviewPeriods: map[memory.Kind]time.Duration{
 			memory.KindObservation: p.Observation, memory.KindFact: p.Fact, memory.KindProcedure: p.Procedure,
 			memory.KindDecision: p.Decision, memory.KindPreference: p.Preference,
@@ -142,4 +142,12 @@ func (a *app) reindex(args []string) error {
 	}
 	a.println(fmt.Sprintf("dropped %d vectors, embedded %d memories", dropped, embedded))
 	return nil
+}
+
+func stalenessRules(cfg config.Staleness) []memory.Rule {
+	rules := staleness.Default()
+	if cfg.URL.Enabled {
+		rules = append(rules, staleness.URL(nil, staleness.AllowPrivate(cfg.URL.AllowPrivate...)))
+	}
+	return rules
 }

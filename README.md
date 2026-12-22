@@ -97,6 +97,16 @@ logbook import jsonl memories.jsonl
 
 `--dry-run` reads the whole file and prints how many records would be imported and which lines would be skipped, with each line's error. It writes no memories. It checks duplicates against the local database, which is created if it does not exist yet, so `--server` is refused with it.
 
+`logbook import markdown NOTES.md` reads agent notes kept in Markdown. Each list item becomes a memory with `source: imported`, and the nearest heading above it becomes the `subject`, lowercased with spaces turned into dots (`## CI Runners` gives `ci.runners`). Nested items are joined to their parent with a space, code blocks are skipped, and empty items are reported as skipped.
+
+`logbook export` writes the memories you can read as JSONL, the format `import jsonl` reads. For a file people can read, such as a snapshot to commit next to the code, use Markdown:
+
+```shell
+logbook export --format markdown > memories.md
+```
+
+It has a section per scope, a heading per `subject` (memories without one under Other) and a list item per memory with its kind, trust state and id. Forgotten and superseded memories are left out unless you add `--all`.
+
 ## Run it as a server
 
 `logbook serve` answers MCP over Streamable HTTP at `/mcp` and the same operations over REST under `/v1/`, on port 8420 by default. Every call needs `Authorization: Bearer <token>`: a logbook API key or an OIDC token from your identity provider.
@@ -193,6 +203,17 @@ forget_retention: 720h   # forgotten memories are purged after this
 ```
 
 With `min_status: {team: verified}`, recall leaves out team memories nobody has confirmed, unless the caller asks for `min_status: unverified`. Give a reviewer the `verifier` role with `logbook binding add user:alice verifier team:platform`.
+
+## URL staleness
+
+The optional `url` staleness rule probes `http` and `https` entries in a memory's `refs`. It is off by default. `staleness.url.enabled: true` turns it on, and `staleness.url.allow_private` lists the private or loopback hosts, IP addresses or CIDRs it may contact, since it refuses those by default. The same keys can be set with `LOGBOOK_STALENESS__URL__ENABLED` and `LOGBOOK_STALENESS__URL__ALLOW_PRIVATE`.
+
+```yaml
+staleness:
+  url:
+    enabled: true
+    allow_private: ["docs.internal", "10.0.0.0/8"]
+```
 
 ## Part of a bigger stack
 

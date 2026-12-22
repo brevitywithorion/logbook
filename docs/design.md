@@ -266,7 +266,7 @@ logbook mcp     [--config logbook.yaml]      MCP over stdio, local identity, log
 logbook remember | recall | list | forget | verify   one operation, against the local database or --server URL
 logbook review                               walk the review queue and confirm, dispute or skip each item
 logbook import  <format> <path>              built-in formats: jsonl, markdown
-logbook export  > memories.jsonl
+logbook export  > memories.jsonl            or --format markdown for a readable dump
 logbook reindex                              re-embed after changing the embedding model or tokenizer
 logbook migrate                              run migrations and exit, for deploy pipelines
 ```
