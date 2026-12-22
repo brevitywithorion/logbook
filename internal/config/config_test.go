@@ -142,3 +142,19 @@ func TestReservedVariables(t *testing.T) {
 		t.Fatalf("reserved variables: %+v, %v", c, err)
 	}
 }
+
+func TestStalenessURLConfig(t *testing.T) {
+	cfg, err := config.Load("", []string{
+		"LOGBOOK_STALENESS__URL__ENABLED=true",
+		"LOGBOOK_STALENESS__URL__ALLOW_PRIVATE=127.0.0.1,10.0.0.0/8",
+	})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !cfg.Staleness.URL.Enabled {
+		t.Fatal("expected staleness.url.enabled to be true")
+	}
+	if len(cfg.Staleness.URL.AllowPrivate) != 2 || cfg.Staleness.URL.AllowPrivate[0] != "127.0.0.1" || cfg.Staleness.URL.AllowPrivate[1] != "10.0.0.0/8" {
+		t.Fatalf("AllowPrivate = %v, want [127.0.0.1 10.0.0.0/8]", cfg.Staleness.URL.AllowPrivate)
+	}
+}
