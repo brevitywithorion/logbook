@@ -97,7 +97,8 @@ func (g *gitRule) lookup(ctx context.Context, path string, now time.Time) gitPat
 
 func (g *gitRule) git(ctx context.Context, args ...string) ([]byte, error) {
 	// #nosec G204 -- fixed git subcommands; a ref is passed after "--" or as HEAD:./<ref>, never as an option
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", g.dir}, args...)...)
+	// --literal-pathspecs keeps a ref from matching other files as a glob or pathspec magic.
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", g.dir, "--literal-pathspecs"}, args...)...)
 	out, err := cmd.Output()
 	return bytes.TrimSpace(out), err
 }

@@ -75,6 +75,10 @@ func TestGit(t *testing.T) {
 		{"urls ignored", []string{"https://example.com/a.txt", "a.txt"}, day2, time.Time{}, ""},
 		{"absolute path ignored", []string{filepath.Join(dir, "sub", "b.txt")}, day2, time.Time{}, ""},
 		{"never committed", []string{"missing.txt"}, day2, time.Time{}, ""},
+		{"glob star star ignored", []string{"sub/**"}, day2, time.Time{}, ""},
+		{"glob star ignored", []string{"*.txt"}, day2, time.Time{}, ""},
+		{"pathspec magic ignored", []string{":/"}, day2, time.Time{}, ""},
+		{"glob question mark ignored", []string{"?.txt"}, day2, time.Time{}, ""},
 		{"no refs", nil, day2, time.Time{}, ""},
 	}
 	rule := staleness.Git(dir)
