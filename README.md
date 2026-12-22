@@ -99,6 +99,14 @@ logbook import jsonl memories.jsonl
 
 `logbook import markdown NOTES.md` reads agent notes kept in Markdown. Each list item becomes a memory with `source: imported`, and the nearest heading above it becomes the `subject`, lowercased with spaces turned into dots (`## CI Runners` gives `ci.runners`). Nested items are joined to their parent with a space, code blocks are skipped, and empty items are reported as skipped.
 
+`logbook export` writes the memories you can read as JSONL, the format `import jsonl` reads. For a file people can read, such as a snapshot to commit next to the code, use Markdown:
+
+```shell
+logbook export --format markdown > memories.md
+```
+
+It has a section per scope, a heading per `subject` (memories without one under Other) and a list item per memory with its kind, trust state and id. Forgotten and superseded memories are left out unless you add `--all`.
+
 ## Run it as a server
 
 `logbook serve` answers MCP over Streamable HTTP at `/mcp` and the same operations over REST under `/v1/`, on port 8420 by default. Every call needs `Authorization: Bearer <token>`: a logbook API key or an OIDC token from your identity provider.
