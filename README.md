@@ -97,6 +97,8 @@ logbook import jsonl memories.jsonl
 
 `--dry-run` reads the whole file and prints how many records would be imported and which lines would be skipped, with each line's error. It writes no memories. It checks duplicates against the local database, which is created if it does not exist yet, so `--server` is refused with it.
 
+`logbook import markdown NOTES.md` reads agent notes kept in Markdown. Each list item becomes a memory with `source: imported`, and the nearest heading above it becomes the `subject`, lowercased with spaces turned into dots (`## CI Runners` gives `ci.runners`). Nested items are joined to their parent with a space, code blocks are skipped, and empty items are reported as skipped.
+
 `logbook export` writes the memories you can read as JSONL, the format `import jsonl` reads. For a file people can read, such as a snapshot to commit next to the code, use Markdown:
 
 ```shell
