@@ -196,6 +196,17 @@ forget_retention: 720h   # forgotten memories are purged after this
 
 With `min_status: {team: verified}`, recall leaves out team memories nobody has confirmed, unless the caller asks for `min_status: unverified`. Give a reviewer the `verifier` role with `logbook binding add user:alice verifier team:platform`.
 
+## URL staleness
+
+The optional `url` staleness rule probes `http` and `https` entries in a memory's `refs`. It is off by default. `staleness.url.enabled: true` turns it on, and `staleness.url.allow_private` lists the private or loopback hosts, IP addresses or CIDRs it may contact, since it refuses those by default. The same keys can be set with `LOGBOOK_STALENESS__URL__ENABLED` and `LOGBOOK_STALENESS__URL__ALLOW_PRIVATE`.
+
+```yaml
+staleness:
+  url:
+    enabled: true
+    allow_private: ["docs.internal", "10.0.0.0/8"]
+```
+
 ## Part of a bigger stack
 
 logbook is one of four projects that work alone and fit together, described in the [mothership contract](https://github.com/raven-clown/mothership/blob/main/CONTRACT.md):
